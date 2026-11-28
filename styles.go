@@ -11,6 +11,9 @@ import (
 
 var palette = []string{"#FF75B5", "#FFB45E", "#F8E56B", "#8DEB9B", "#72DDF7", "#BDA0FF"}
 
+const dotSizeHint = "ドットは画面に入りません"
+const dotSizeAdvice = "フォントを小さくするか画面を広げてね"
+
 func colorful(text string, offset int) string {
 	var b strings.Builder
 	for i, char := range characters(text) {
@@ -34,6 +37,7 @@ func (m model) View() tea.View {
 		v.MouseMode = tea.MouseModeCellMotion
 		return v
 	}
+	notice := m.dotSizeNotice()
 	var content string
 	if m.width < 40 || m.height < 18 {
 		content = "かなあそび\n40列 × 18行 以上に\nひろげてね\nEsc: もどる"
@@ -47,14 +51,29 @@ func (m model) View() tea.View {
 		body, hint := m.playView()
 		innerWidth := m.panelWidth() - 2
 		body = lipgloss.Place(innerWidth, 11, lipgloss.Center, lipgloss.Center, body)
+		panelBody := lipgloss.JoinVertical(lipgloss.Center, colorful(title, m.color), "", body)
+		if notice != "" {
+			panelBody = lipgloss.JoinVertical(lipgloss.Center, colorful(title, m.color), body)
+		}
 		panel := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color(palette[m.color])).
-			Render(lipgloss.JoinVertical(lipgloss.Center, colorful(title, m.color), "", body))
+			Render(panelBody)
 		content = lipgloss.JoinVertical(lipgloss.Center, panel, "", hint, "Esc: メニューへ")
+		if notice != "" {
+			content = lipgloss.JoinVertical(lipgloss.Center, panel, hint, "Esc: メニューへ")
+		}
 	}
 	// Clip by terminal cells, never by bytes (including during window resize).
-	content = fit(content, m.width, m.height)
-	v := tea.NewView(lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, content))
+	contentHeight := m.height
+	if notice != "" {
+		contentHeight = max(0, contentHeight-lipgloss.Height(notice))
+	}
+	content = fit(content, m.width, contentHeight)
+	content = lipgloss.Place(m.width, contentHeight, lipgloss.Center, lipgloss.Center, content)
+	if notice != "" {
+		content = lipgloss.JoinVertical(lipgloss.Right, content, notice)
+	}
+	v := tea.NewView(fit(content, m.width, m.height))
 	v.AltScreen = true
 	return v
 }
@@ -82,8 +101,12 @@ func (m model) menuView() string {
 		kanaMode = "カタカナ"
 	}
 	lines = append(lines, "", "↑ ↓ 選択   Enter 決定", "k: かな="+kanaMode+"   d: もじ="+mode, "q: おわり")
+	padding := 1
+	if m.dotSizeNotice() != "" {
+		padding = 0
+	}
 	return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#BDA0FF")).Padding(1, 2).
+		BorderForeground(lipgloss.Color("#BDA0FF")).Padding(padding, 2).
 		Render(lipgloss.JoinVertical(lipgloss.Center, lines...))
 }
 
@@ -147,6 +170,23 @@ func (m model) nameRosterView() string {
 	return lipgloss.JoinVertical(lipgloss.Center, parts...)
 }
 
+func (m model) dotDisplayFits() bool {
+	return m.width >= 44 && m.height >= 23
+}
+
+func (m model) dotSizeNotice() string {
+	if !m.dotMode || m.dotDisplayFits() || (m.screen != ScreenMenu && m.screen != ScreenGojuon) || m.width < 3 || m.height < 2 {
+		return ""
+	}
+	advice := dotSizeAdvice
+	if ansi.StringWidth(advice)+2 > m.width {
+		advice = "フォントを小さくしてね"
+	}
+	text := fit(dotSizeHint+"\n"+advice, m.width-2, 2)
+	return lipgloss.NewStyle().Foreground(lipgloss.Color("#8A958F")).
+		Background(lipgloss.Color("#20262B")).Align(lipgloss.Right).Padding(0, 1).Render(text)
+}
+
 func (m model) kanaDisplay(char string) (string, bool) {
 	runes := []rune(char)
 	var pattern [14]uint32
@@ -155,7 +195,7 @@ func (m model) kanaDisplay(char string) (string, bool) {
 		pattern, ok = dotKanaPatterns[runes[0]]
 	}
 	// Keep the compact card when a small terminal cannot show every dot.
-	if !m.dotMode || len(runes) != 1 || !ok || m.width < 44 || m.height < 23 {
+	if !m.dotMode || len(runes) != 1 || !ok || !m.dotDisplayFits() {
 		return m.kanaCard(char), false
 	}
 

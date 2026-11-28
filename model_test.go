@@ -102,6 +102,61 @@ func TestDisplayMode(t *testing.T) {
 	}
 }
 
+func TestDotSizeHint(t *testing.T) {
+	for _, katakanaMode := range []bool{false, true} {
+		for _, screen := range []Screen{ScreenMenu, ScreenGojuon, ScreenName, ScreenTrace} {
+			for _, size := range [][2]int{{40, 18}, {43, 24}, {44, 22}, {44, 23}, {80, 24}, {30, 10}, {80, 17}} {
+				t.Run(fmt.Sprintf("katakana=%t/screen=%d/%dx%d", katakanaMode, screen, size[0], size[1]), func(t *testing.T) {
+					m := initialModel()
+					m.katakanaMode = katakanaMode
+					m.openScreen(screen)
+					for _, dotMode := range []bool{false, true} {
+						m.dotMode = dotMode
+						next, _ := m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+						m = next.(model)
+						view := ansi.Strip(m.View().Content)
+						wantHint := dotMode && (screen == ScreenMenu || screen == ScreenGojuon) && (size[0] < 44 || size[1] < 23)
+						if strings.Contains(view, dotSizeHint) != wantHint {
+							t.Fatalf("dot mode %t: hint visible = %t, want %t", dotMode, strings.Contains(view, dotSizeHint), wantHint)
+						}
+						if wantHint {
+							lines := strings.Split(view, "\n")
+							if len(lines) != size[1] || !strings.Contains(lines[len(lines)-2], dotSizeHint) {
+								t.Fatal("the notice must stay at the bottom edge of the terminal")
+							}
+							advice := dotSizeAdvice
+							if ansi.StringWidth(advice)+2 > size[0] {
+								advice = "フォントを小さくしてね"
+							}
+							if !strings.HasSuffix(lines[len(lines)-1], advice+" ") {
+								t.Fatal("the advice must fit in the bottom right corner")
+							}
+							body, _ := m.playView()
+							if strings.Contains(m.menuView(), dotSizeHint) || strings.Contains(body, dotSizeHint) {
+								t.Fatal("the notice must not appear inside the main content")
+							}
+						}
+						assertFits(t, m.View().Content, size[0], size[1])
+						if screen == ScreenGojuon && size[0] >= 40 && size[1] >= 18 {
+							if !strings.Contains(view, "Space: つぎの もじ") || !strings.Contains(view, "Esc: メニューへ") {
+								t.Fatal("the hint must leave room for the play controls")
+							}
+						}
+					}
+					next, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+					m = next.(model)
+					if !m.dotMode || strings.Contains(ansi.Strip(m.View().Content), dotSizeHint) {
+						t.Fatal("enlarging the terminal must clear the hint and keep dot mode enabled")
+					}
+					if _, dotted := m.kanaDisplay(string(m.kana()[0])); !dotted {
+						t.Fatal("enlarging the terminal must restore the dot glyph")
+					}
+				})
+			}
+		}
+	}
+}
+
 func TestKatakanaMode(t *testing.T) {
 	m := initialModel()
 	if m.katakanaMode {
