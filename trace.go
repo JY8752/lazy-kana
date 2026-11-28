@@ -2,11 +2,20 @@ package main
 
 import (
 	"math/bits"
+	"math/rand/v2"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
+
+var tracePraiseMessages = []string{
+	"✨ やったね！ ✨",
+	"✨ すごいね！ ✨",
+	"✨ じょうず！ ✨",
+	"✨ できたね！ ✨",
+	"✨ がんばったね！ ✨",
+}
 
 func (m model) traceOrigin() (int, int) {
 	return max(0, (m.width-dotKanaWidth*2)/2), max(2, (m.height-14)/2)
@@ -47,6 +56,12 @@ func (m *model) tracePaint(x, y int) {
 		if pattern[cy]&bit != 0 && m.traceMarks[cy]&bit == 0 {
 			m.traceMarks[cy] |= bit
 			m.traceCount++
+			if m.traceMarks == pattern && m.tracePraise[m.traceIndex] == "" {
+				if m.tracePraise == nil {
+					m.tracePraise = make(map[int]string)
+				}
+				m.tracePraise[m.traceIndex] = tracePraiseMessages[rand.IntN(len(tracePraiseMessages))]
+			}
 			return
 		}
 	}
@@ -76,13 +91,9 @@ func (m model) traceView() string {
 		}
 		lines[top+row] = line.String()
 	}
-	total := 0
-	for _, row := range pattern {
-		total += bits.OnesCount32(row)
-	}
 	status := "マウスで もじを なぞってね"
-	if total > 0 && m.traceCount == total {
-		status = "✨ やったね！ ✨"
+	if praise := m.tracePraise[m.traceIndex]; praise != "" {
+		status = praise
 	}
 	lines[top+14] = m.traceCenter(colorful(status, m.color))
 	lines[top+15] = m.traceCenter("← まえ   Space つぎ   Esc メニュー")

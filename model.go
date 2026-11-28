@@ -53,6 +53,7 @@ type model struct {
 	traceIndex    int
 	traceMarks    [14]uint32
 	traceHistory  map[int][14]uint32
+	tracePraise   map[int]string
 	traceCount    int
 	traceDragging bool
 }
@@ -194,6 +195,7 @@ func (m *model) openScreen(screen Screen) {
 		m.traceIndex = 0
 		m.traceMarks = [14]uint32{}
 		m.traceHistory = make(map[int][14]uint32)
+		m.tracePraise = make(map[int]string)
 		m.traceCount = 0
 		m.traceDragging = false
 	}

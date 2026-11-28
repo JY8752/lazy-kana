@@ -317,7 +317,10 @@ func TestTraceCompletion(t *testing.T) {
 			t.Run(string(char), func(t *testing.T) {
 				m.openScreen(ScreenTrace)
 				m.traceIndex = index
-				if strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+				if len(m.tracePraise) != 0 {
+					t.Fatal("starting a new tracing game must clear its praise messages")
+				}
+				if strings.Contains(ansi.Strip(m.View().Content), "✨") {
 					t.Fatal("an unpainted kana must not show the completion message")
 				}
 				left, top := m.traceOrigin()
@@ -336,20 +339,27 @@ func TestTraceCompletion(t *testing.T) {
 				if lastX < 0 {
 					t.Fatal("kana has no traceable dots")
 				}
-				if strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+				if m.tracePraise[index] != "" || strings.Contains(ansi.Strip(m.View().Content), "✨") {
 					t.Fatal("the completion message must wait until the last dot is painted")
 				}
 				next, _ := m.Update(tea.MouseClickMsg{X: lastX, Y: lastY, Button: tea.MouseLeft})
 				m = next.(model)
-				if !strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+				praise := m.tracePraise[index]
+				if !slices.Contains(tracePraiseMessages, praise) || !strings.Contains(ansi.Strip(m.View().Content), praise) {
 					t.Fatal("painting the last dot must show the completion message")
 				}
+				m.tracePaint(lastX, lastY)
+				next, _ = m.Update(tickMsg{})
+				m = next.(model)
+				if m.tracePraise[index] != praise || !strings.Contains(ansi.Strip(m.View().Content), praise) {
+					t.Fatal("extra painting and timer ticks must keep the same praise message")
+				}
 				m = press(m, tea.KeySpace, " ")
-				if strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+				if strings.Contains(ansi.Strip(m.View().Content), "✨") {
 					t.Fatal("the next unpainted kana must not show the completion message")
 				}
 				m = press(m, tea.KeyLeft, "")
-				if !strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+				if m.tracePraise[index] != praise || !strings.Contains(ansi.Strip(m.View().Content), praise) {
 					t.Fatal("returning to a completed kana must restore the completion message")
 				}
 			})
