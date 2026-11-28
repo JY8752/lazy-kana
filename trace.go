@@ -12,6 +12,21 @@ func (m model) traceOrigin() (int, int) {
 	return max(0, (m.width-dotKanaWidth*2)/2), max(2, (m.height-14)/2)
 }
 
+func (m *model) changeTrace(step int) {
+	if m.traceHistory == nil {
+		m.traceHistory = make(map[int][14]uint32)
+	}
+	m.traceHistory[m.traceIndex] = m.traceMarks
+	count := len(m.kana())
+	m.traceIndex = (m.traceIndex + step + count) % count
+	m.traceMarks = m.traceHistory[m.traceIndex]
+	m.traceCount = 0
+	for _, row := range m.traceMarks {
+		m.traceCount += bits.OnesCount32(row)
+	}
+	m.traceDragging = false
+}
+
 func (m *model) tracePaint(x, y int) {
 	if m.width < 40 || m.height < 18 {
 		return
@@ -66,11 +81,11 @@ func (m model) traceView() string {
 		total += bits.OnesCount32(row)
 	}
 	status := "マウスで もじを なぞってね"
-	if m.traceCount >= max(8, total/5) {
+	if total > 0 && m.traceCount == total {
 		status = "✨ やったね！ ✨"
 	}
 	lines[top+14] = m.traceCenter(colorful(status, m.color))
-	lines[top+15] = m.traceCenter("Space: つぎの もじ   Esc: メニューへ")
+	lines[top+15] = m.traceCenter("← まえ   Space つぎ   Esc メニュー")
 	return strings.Join(lines, "\n")
 }
 

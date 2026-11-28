@@ -295,9 +295,65 @@ func TestTraceByMouse(t *testing.T) {
 	if m.traceIndex != 1 || m.traceCount != 0 {
 		t.Fatal("Space must show the next clear kana")
 	}
+	m = press(m, tea.KeyLeft, "")
+	if m.traceIndex != 0 || m.traceCount != 1 || !strings.Contains(ansi.Strip(m.View().Content), "あ を なぞろう") {
+		t.Fatal("left must restore the previous kana and its tracing")
+	}
+	m = press(m, tea.KeyLeft, "")
+	if m.traceIndex != len(gojuon)-1 || !strings.Contains(ansi.Strip(m.View().Content), "ん を なぞろう") {
+		t.Fatal("left from あ must wrap to ん")
+	}
 	m = press(m, tea.KeyEsc, "")
 	if m.screen != ScreenMenu {
 		t.Fatal("Esc must return to the menu")
+	}
+}
+
+func TestTraceCompletion(t *testing.T) {
+	for _, katakanaMode := range []bool{false, true} {
+		m := initialModel()
+		m.katakanaMode = katakanaMode
+		for index, char := range m.kana() {
+			t.Run(string(char), func(t *testing.T) {
+				m.openScreen(ScreenTrace)
+				m.traceIndex = index
+				if strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+					t.Fatal("an unpainted kana must not show the completion message")
+				}
+				left, top := m.traceOrigin()
+				lastX, lastY := -1, -1
+				for row, dots := range dotKanaPatterns[char] {
+					for col := 0; col < dotKanaWidth; col++ {
+						if dots&(1<<(dotKanaWidth-1-col)) == 0 {
+							continue
+						}
+						if lastX >= 0 {
+							m.tracePaint(lastX, lastY)
+						}
+						lastX, lastY = left+col*2, top+row
+					}
+				}
+				if lastX < 0 {
+					t.Fatal("kana has no traceable dots")
+				}
+				if strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+					t.Fatal("the completion message must wait until the last dot is painted")
+				}
+				next, _ := m.Update(tea.MouseClickMsg{X: lastX, Y: lastY, Button: tea.MouseLeft})
+				m = next.(model)
+				if !strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+					t.Fatal("painting the last dot must show the completion message")
+				}
+				m = press(m, tea.KeySpace, " ")
+				if strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+					t.Fatal("the next unpainted kana must not show the completion message")
+				}
+				m = press(m, tea.KeyLeft, "")
+				if !strings.Contains(ansi.Strip(m.View().Content), "やったね") {
+					t.Fatal("returning to a completed kana must restore the completion message")
+				}
+			})
+		}
 	}
 }
 
@@ -336,8 +392,12 @@ func TestKatakanaTrace(t *testing.T) {
 	for range katakana {
 		m = press(m, tea.KeySpace, " ")
 	}
-	if m.traceIndex != 0 || m.traceCount != 0 || !strings.Contains(ansi.Strip(m.View().Content), "ア を なぞろう") {
-		t.Fatal("katakana tracing must wrap to a clear ア")
+	if m.traceIndex != 0 || m.traceCount != 1 || !strings.Contains(ansi.Strip(m.View().Content), "ア を なぞろう") {
+		t.Fatal("katakana tracing must wrap to ア and keep its tracing")
+	}
+	m = press(m, tea.KeyLeft, "")
+	if m.traceIndex != len(katakana)-1 || !strings.Contains(ansi.Strip(m.View().Content), "ン を なぞろう") {
+		t.Fatal("left from ア must wrap to ン")
 	}
 }
 

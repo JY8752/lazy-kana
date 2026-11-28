@@ -52,6 +52,7 @@ type model struct {
 	trainX        int
 	traceIndex    int
 	traceMarks    [14]uint32
+	traceHistory  map[int][14]uint32
 	traceCount    int
 	traceDragging bool
 }
@@ -152,6 +153,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		if m.screen == ScreenTrace && key == "left" {
+			m.changeTrace(-1)
+			m.nextColor()
+			return m, nil
+		}
 		if key == "space" || key == " " {
 			m.nextColor()
 			switch m.screen {
@@ -167,10 +173,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.trainRow = (m.trainRow + 1) % len(m.rows())
 				m.trainX = m.laneWidth() - 2
 			case ScreenTrace:
-				m.traceIndex = (m.traceIndex + 1) % len(m.kana())
-				m.traceMarks = [14]uint32{}
-				m.traceCount = 0
-				m.traceDragging = false
+				m.changeTrace(1)
 			}
 		}
 	}
@@ -190,6 +193,7 @@ func (m *model) openScreen(screen Screen) {
 	case ScreenTrace:
 		m.traceIndex = 0
 		m.traceMarks = [14]uint32{}
+		m.traceHistory = make(map[int][14]uint32)
 		m.traceCount = 0
 		m.traceDragging = false
 	}
