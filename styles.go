@@ -28,6 +28,12 @@ func (m model) panelWidth() int { return max(1, min(60, m.width-4)) }
 func (m model) laneWidth() int  { return max(1, m.panelWidth()-4) }
 
 func (m model) View() tea.View {
+	if m.screen == ScreenTrace && m.width >= 40 && m.height >= 18 {
+		v := tea.NewView(fit(m.traceView(), m.width, m.height))
+		v.AltScreen = true
+		v.MouseMode = tea.MouseModeCellMotion
+		return v
+	}
 	var content string
 	if m.width < 40 || m.height < 18 {
 		content = "かなあそび\n40列 × 18行 以上に\nひろげてね\nEsc: もどる"

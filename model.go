@@ -21,13 +21,14 @@ const (
 	ScreenMissing
 	ScreenMistake
 	ScreenTrain
+	ScreenTrace
 )
 
 const maxNameLength = 32
 
-var hiraganaMenuItems = []string{"あいうえお", "おなまえ", "むし食い", "まちがい探し", "ひらがな列車 🚂"}
+var hiraganaMenuItems = []string{"あいうえお", "おなまえ", "むし食い", "まちがい探し", "ひらがな列車 🚂", "ひらがなを なぞる 🖍"}
 
-var katakanaMenuItems = []string{"アイウエオ", "おなまえ", "むし食い", "まちがい探し", "カタカナ列車 🚂"}
+var katakanaMenuItems = []string{"アイウエオ", "おなまえ", "むし食い", "まちがい探し", "カタカナ列車 🚂", "カタカナを なぞる 🖍"}
 
 type tickMsg time.Time
 
@@ -49,6 +50,10 @@ type model struct {
 	revealed      bool
 	trainRow      int
 	trainX        int
+	traceIndex    int
+	traceMarks    [14]uint32
+	traceCount    int
+	traceDragging bool
 }
 
 func initialModel() model {
@@ -83,6 +88,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.screen == ScreenName {
 			m.appendName(msg.Content)
 		}
+	case tea.MouseClickMsg:
+		if m.screen == ScreenTrace && msg.Button == tea.MouseLeft {
+			m.traceDragging = true
+			m.tracePaint(msg.X, msg.Y)
+		}
+	case tea.MouseMotionMsg:
+		if m.screen == ScreenTrace && m.traceDragging {
+			m.tracePaint(msg.X, msg.Y)
+		}
+	case tea.MouseReleaseMsg:
+		m.traceDragging = false
 	case tea.KeyPressMsg:
 		key := msg.String()
 		switch key {
@@ -106,7 +122,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.dotMode = !m.dotMode
 			case "k":
 				m.katakanaMode = !m.katakanaMode
-			case "1", "2", "3", "4", "5":
+			case "1", "2", "3", "4", "5", "6":
 				m.selected = int(key[0] - '1')
 				m.openScreen(Screen(m.selected + 1))
 			}
@@ -150,6 +166,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case ScreenTrain:
 				m.trainRow = (m.trainRow + 1) % len(m.rows())
 				m.trainX = m.laneWidth() - 2
+			case ScreenTrace:
+				m.traceIndex = (m.traceIndex + 1) % len(m.kana())
+				m.traceMarks = [14]uint32{}
+				m.traceCount = 0
+				m.traceDragging = false
 			}
 		}
 	}
@@ -166,6 +187,11 @@ func (m *model) openScreen(screen Screen) {
 	case ScreenTrain:
 		m.trainRow = 0
 		m.trainX = m.laneWidth() - 2
+	case ScreenTrace:
+		m.traceIndex = 0
+		m.traceMarks = [14]uint32{}
+		m.traceCount = 0
+		m.traceDragging = false
 	}
 }
 

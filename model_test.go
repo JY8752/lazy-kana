@@ -256,8 +256,93 @@ func TestQuestionRevealAndNext(t *testing.T) {
 	}
 }
 
+func TestTraceByMouse(t *testing.T) {
+	m := initialModel()
+	m = press(m, '6', "6")
+	if m.screen != ScreenTrace || m.View().MouseMode != tea.MouseModeCellMotion {
+		t.Fatal("trace mode must enable mouse dragging")
+	}
+	left, top := m.traceOrigin()
+	pattern := dotKanaPatterns['あ']
+	row, col := -1, -1
+	for y, dots := range pattern {
+		for x := 0; x < dotKanaWidth; x++ {
+			if dots&(1<<(dotKanaWidth-1-x)) != 0 {
+				row, col = y, x
+				break
+			}
+		}
+		if row >= 0 {
+			break
+		}
+	}
+	if row < 0 {
+		t.Fatal("あ has no traceable dots")
+	}
+	next, _ := m.Update(tea.MouseClickMsg{X: left + col*2, Y: top + row, Button: tea.MouseLeft})
+	m = next.(model)
+	if m.traceCount != 1 {
+		t.Fatal("clicking a kana dot must color it")
+	}
+	next, _ = m.Update(tea.MouseReleaseMsg{Button: tea.MouseLeft})
+	m = next.(model)
+	next, _ = m.Update(tea.MouseMotionMsg{X: left + col*2 + 2, Y: top + row})
+	m = next.(model)
+	if m.traceCount != 1 {
+		t.Fatal("moving after release must not color dots")
+	}
+	m = press(m, tea.KeySpace, " ")
+	if m.traceIndex != 1 || m.traceCount != 0 {
+		t.Fatal("Space must show the next clear kana")
+	}
+	m = press(m, tea.KeyEsc, "")
+	if m.screen != ScreenMenu {
+		t.Fatal("Esc must return to the menu")
+	}
+}
+
+func TestKatakanaTrace(t *testing.T) {
+	m := initialModel()
+	m = press(m, 'k', "k")
+	if !strings.Contains(ansi.Strip(m.View().Content), "カタカナを なぞる") {
+		t.Fatal("katakana menu must name the tracing mode")
+	}
+	m = press(m, '6', "6")
+	if m.screen != ScreenTrace || !strings.Contains(ansi.Strip(m.View().Content), "ア を なぞろう") {
+		t.Fatal("katakana tracing must start at ア")
+	}
+	left, top := m.traceOrigin()
+	pattern := dotKanaPatterns['ア']
+	traceX, traceY := -1, -1
+	for row, dots := range pattern {
+		for col := 0; col < dotKanaWidth; col++ {
+			if dots&(1<<(dotKanaWidth-1-col)) != 0 {
+				traceX, traceY = left+col*2, top+row
+				break
+			}
+		}
+		if traceX >= 0 {
+			break
+		}
+	}
+	if traceX < 0 {
+		t.Fatal("ア has no traceable dots")
+	}
+	next, _ := m.Update(tea.MouseClickMsg{X: traceX, Y: traceY, Button: tea.MouseLeft})
+	m = next.(model)
+	if m.traceCount != 1 {
+		t.Fatal("katakana dot must be traceable")
+	}
+	for range katakana {
+		m = press(m, tea.KeySpace, " ")
+	}
+	if m.traceIndex != 0 || m.traceCount != 0 || !strings.Contains(ansi.Strip(m.View().Content), "ア を なぞろう") {
+		t.Fatal("katakana tracing must wrap to a clear ア")
+	}
+}
+
 func TestKeyboardAndViewport(t *testing.T) {
-	for screen := ScreenMenu; screen <= ScreenTrain; screen++ {
+	for screen := ScreenMenu; screen <= ScreenTrace; screen++ {
 		m := initialModel()
 		m.openScreen(screen)
 		// Repeated function keys, modifiers, mouse events and release events

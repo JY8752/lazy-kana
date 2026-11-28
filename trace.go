@@ -1,0 +1,79 @@
+package main
+
+import (
+	"math/bits"
+	"strings"
+
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+)
+
+func (m model) traceOrigin() (int, int) {
+	return max(0, (m.width-dotKanaWidth*2)/2), max(2, (m.height-14)/2)
+}
+
+func (m *model) tracePaint(x, y int) {
+	if m.width < 40 || m.height < 18 {
+		return
+	}
+	left, top := m.traceOrigin()
+	col, row := (x-left)/2, y-top
+	if x < left || col >= dotKanaWidth || row < 0 || row >= 14 {
+		return
+	}
+	pattern := dotKanaPatterns[m.kana()[m.traceIndex]]
+	// Nearby dots count too, so small hand movements still feel responsive.
+	for _, offset := range [][2]int{{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+		cx, cy := col+offset[0], row+offset[1]
+		if cx < 0 || cx >= dotKanaWidth || cy < 0 || cy >= 14 {
+			continue
+		}
+		bit := uint32(1) << (dotKanaWidth - 1 - cx)
+		if pattern[cy]&bit != 0 && m.traceMarks[cy]&bit == 0 {
+			m.traceMarks[cy] |= bit
+			m.traceCount++
+			return
+		}
+	}
+}
+
+func (m model) traceView() string {
+	left, top := m.traceOrigin()
+	lines := make([]string, m.height)
+	char := m.kana()[m.traceIndex]
+	lines[top-2] = m.traceCenter(colorful("🖍  "+string(char)+" を なぞろう", m.color))
+	pattern := dotKanaPatterns[char]
+	faint := lipgloss.NewStyle().Foreground(lipgloss.Color("#687080"))
+	for row, dots := range pattern {
+		var line strings.Builder
+		line.WriteString(strings.Repeat(" ", left))
+		for col := 0; col < dotKanaWidth; col++ {
+			bit := uint32(1) << (dotKanaWidth - 1 - col)
+			switch {
+			case m.traceMarks[row]&bit != 0:
+				line.WriteString(lipgloss.NewStyle().Bold(true).
+					Foreground(lipgloss.Color(palette[(m.color+row/2)%len(palette)])).Render("██"))
+			case dots&bit != 0:
+				line.WriteString(faint.Render("░░"))
+			default:
+				line.WriteString("  ")
+			}
+		}
+		lines[top+row] = line.String()
+	}
+	total := 0
+	for _, row := range pattern {
+		total += bits.OnesCount32(row)
+	}
+	status := "マウスで もじを なぞってね"
+	if m.traceCount >= max(8, total/5) {
+		status = "✨ やったね！ ✨"
+	}
+	lines[top+14] = m.traceCenter(colorful(status, m.color))
+	lines[top+15] = m.traceCenter("Space: つぎの もじ   Esc: メニューへ")
+	return strings.Join(lines, "\n")
+}
+
+func (m model) traceCenter(s string) string {
+	return strings.Repeat(" ", max(0, (m.width-ansi.StringWidth(s))/2)) + s
+}
