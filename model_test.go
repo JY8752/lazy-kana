@@ -467,7 +467,7 @@ func TestKatakanaTrace(t *testing.T) {
 }
 
 func TestKeyboardAndViewport(t *testing.T) {
-	for screen := ScreenMenu; screen <= ScreenTrace; screen++ {
+	for screen := ScreenMenu; screen <= ScreenFishing; screen++ {
 		m := initialModel()
 		m.openScreen(screen)
 		// Repeated function keys, modifiers, mouse events and release events

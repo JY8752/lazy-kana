@@ -22,13 +22,14 @@ const (
 	ScreenMistake
 	ScreenTrain
 	ScreenTrace
+	ScreenFishing
 )
 
 const maxNameLength = 32
 
-var hiraganaMenuItems = []string{"あいうえお", "おなまえ", "むし食い", "まちがい探し", "ひらがな列車 🚂", "ひらがなを なぞる 🖍"}
+var hiraganaMenuItems = []string{"あいうえお", "おなまえ", "むし食い", "まちがい探し", "ひらがな列車 🚂", "ひらがなを なぞる 🖍", "ひらがなつり 🎣"}
 
-var katakanaMenuItems = []string{"アイウエオ", "おなまえ", "むし食い", "まちがい探し", "カタカナ列車 🚂", "カタカナを なぞる 🖍"}
+var katakanaMenuItems = []string{"アイウエオ", "おなまえ", "むし食い", "まちがい探し", "カタカナ列車 🚂", "カタカナを なぞる 🖍", "カタカナつり 🎣"}
 
 type tickMsg time.Time
 
@@ -56,6 +57,7 @@ type model struct {
 	tracePraise   map[int]string
 	traceCount    int
 	traceDragging bool
+	fishing       fishingState
 }
 
 func initialModel() model {
@@ -85,12 +87,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.trainX = m.laneWidth()
 			}
 		}
+		if m.screen == ScreenFishing && m.fishing.caught && m.fishing.liftTick < fishingLiftTicks {
+			m.fishing.liftTick++
+		}
 		return m, nextTick()
 	case tea.PasteMsg:
 		if m.screen == ScreenName {
 			m.appendName(msg.Content)
 		}
 	case tea.MouseClickMsg:
+		if m.screen == ScreenFishing && msg.Button == tea.MouseLeft {
+			m.fishingClick(msg.X, msg.Y)
+		}
 		if m.screen == ScreenTrace && msg.Button == tea.MouseLeft {
 			m.traceDragging = true
 			m.tracePaint(msg.X, msg.Y)
@@ -124,10 +132,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.dotMode = !m.dotMode
 			case "k":
 				m.katakanaMode = !m.katakanaMode
-			case "1", "2", "3", "4", "5", "6":
+			case "1", "2", "3", "4", "5", "6", "7":
 				m.selected = int(key[0] - '1')
 				m.openScreen(Screen(m.selected + 1))
 			}
+			return m, nil
+		}
+		if m.screen == ScreenFishing {
+			m.fishingKey(key)
 			return m, nil
 		}
 		if m.screen == ScreenName {
@@ -184,6 +196,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *model) openScreen(screen Screen) {
 	m.screen = screen
 	switch screen {
+	case ScreenFishing:
+		m.fishing = fishingState{}
+		m.newFishingRound()
 	case ScreenGojuon:
 		m.kanaIndex = 0
 	case ScreenMissing, ScreenMistake:

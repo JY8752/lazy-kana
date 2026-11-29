@@ -31,6 +31,19 @@ func (m model) panelWidth() int { return max(1, min(60, m.width-4)) }
 func (m model) laneWidth() int  { return max(1, m.panelWidth()-4) }
 
 func (m model) View() tea.View {
+	if m.screen == ScreenFishing && !m.fishingFits() {
+		content := "かなつり\n10ひきが はいるように\n65列 × 18行 以上に\nひろげてね\nEsc: メニューへ"
+		v := tea.NewView(fit(lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
+			fit(content, m.width, m.height)), m.width, m.height))
+		v.AltScreen = true
+		return v
+	}
+	if m.screen == ScreenFishing {
+		v := tea.NewView(m.fishingView())
+		v.AltScreen = true
+		v.MouseMode = tea.MouseModeCellMotion
+		return v
+	}
 	if m.screen == ScreenTrace && m.width >= 40 && m.height >= 18 {
 		v := tea.NewView(fit(m.traceView(), m.width, m.height))
 		v.AltScreen = true
@@ -81,6 +94,9 @@ func (m model) View() tea.View {
 func (m model) menuView() string {
 	var lines []string
 	lines = append(lines, colorful("🌈 かなあそび", m.color), "", "おして、ながめて、あそぼう。", "")
+	if m.height < 21 {
+		lines = []string{colorful("🌈 かなあそび", m.color), "おして、ながめて、あそぼう。"}
+	}
 	for i, item := range m.currentMenuItems() {
 		label := fmt.Sprintf("  %d  %s", i+1, item)
 		style := lipgloss.NewStyle().Width(30)
@@ -88,7 +104,7 @@ func (m model) menuView() string {
 			label = fmt.Sprintf("▶ %d  %s", i+1, item)
 			style = style.Bold(true).Foreground(lipgloss.Color("#20172E")).Background(lipgloss.Color("#F8E56B"))
 		} else {
-			style = style.Foreground(lipgloss.Color(palette[i]))
+			style = style.Foreground(lipgloss.Color(palette[i%len(palette)]))
 		}
 		lines = append(lines, style.Render(label))
 	}
@@ -102,7 +118,7 @@ func (m model) menuView() string {
 	}
 	lines = append(lines, "", "↑ ↓ 選択   Enter 決定", "k: かな="+kanaMode+"   d: もじ="+mode, "q: おわり")
 	padding := 1
-	if m.dotSizeNotice() != "" {
+	if m.dotSizeNotice() != "" || m.height < 21 {
 		padding = 0
 	}
 	return lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).
