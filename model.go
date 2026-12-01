@@ -23,13 +23,14 @@ const (
 	ScreenTrain
 	ScreenTrace
 	ScreenFishing
+	ScreenKanaButtons
 )
 
 const maxNameLength = 32
 
-var hiraganaMenuItems = []string{"あいうえお", "おなまえ", "むし食い", "まちがい探し", "ひらがな列車 🚂", "ひらがなを なぞる 🖍", "ひらがなつり 🎣"}
+var hiraganaMenuItems = []string{"あいうえお", "おなまえ", "むし食い", "まちがい探し", "ひらがな列車 🚂", "ひらがなを なぞる 🖍", "ひらがなつり 🎣", "ひらがなボタン"}
 
-var katakanaMenuItems = []string{"アイウエオ", "おなまえ", "むし食い", "まちがい探し", "カタカナ列車 🚂", "カタカナを なぞる 🖍", "カタカナつり 🎣"}
+var katakanaMenuItems = []string{"アイウエオ", "おなまえ", "むし食い", "まちがい探し", "カタカナ列車 🚂", "カタカナを なぞる 🖍", "カタカナつり 🎣", "カタカナボタン"}
 
 type tickMsg time.Time
 
@@ -58,6 +59,7 @@ type model struct {
 	traceCount    int
 	traceDragging bool
 	fishing       fishingState
+	kanaButtons   kanaButtonsState
 }
 
 func initialModel() model {
@@ -96,6 +98,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.appendName(msg.Content)
 		}
 	case tea.MouseClickMsg:
+		if m.screen == ScreenKanaButtons && msg.Button == tea.MouseLeft {
+			m.clickKanaButton(msg.X, msg.Y)
+		}
 		if m.screen == ScreenFishing && msg.Button == tea.MouseLeft {
 			m.fishingClick(msg.X, msg.Y)
 		}
@@ -132,7 +137,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.dotMode = !m.dotMode
 			case "k":
 				m.katakanaMode = !m.katakanaMode
-			case "1", "2", "3", "4", "5", "6", "7":
+			case "1", "2", "3", "4", "5", "6", "7", "8":
 				m.selected = int(key[0] - '1')
 				m.openScreen(Screen(m.selected + 1))
 			}
@@ -140,6 +145,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.screen == ScreenFishing {
 			m.fishingKey(key)
+			return m, nil
+		}
+		if m.screen == ScreenKanaButtons {
+			m.kanaButtonKey(key)
 			return m, nil
 		}
 		if m.screen == ScreenName {
@@ -196,6 +205,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *model) openScreen(screen Screen) {
 	m.screen = screen
 	switch screen {
+	case ScreenKanaButtons:
+		m.kanaButtons = kanaButtonsState{}
 	case ScreenFishing:
 		m.fishing = fishingState{}
 		m.newFishingRound()

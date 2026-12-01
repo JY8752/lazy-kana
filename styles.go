@@ -31,6 +31,12 @@ func (m model) panelWidth() int { return max(1, min(60, m.width-4)) }
 func (m model) laneWidth() int  { return max(1, m.panelWidth()-4) }
 
 func (m model) View() tea.View {
+	if m.screen == ScreenKanaButtons && m.kanaButtonsFit() {
+		v := tea.NewView(m.kanaButtonsView())
+		v.AltScreen = true
+		v.MouseMode = tea.MouseModeCellMotion
+		return v
+	}
 	if m.screen == ScreenFishing && !m.fishingFits() {
 		content := "かなつり\n10ひきが はいるように\n65列 × 18行 以上に\nひろげてね\nEsc: メニューへ"
 		v := tea.NewView(fit(lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
@@ -217,18 +223,9 @@ func (m model) kanaDisplay(char string) (string, bool) {
 
 	lines := make([]string, len(pattern))
 	for row, dots := range pattern {
-		var line strings.Builder
-		line.Grow(dotKanaWidth * 2)
-		for column := dotKanaWidth - 1; column >= 0; column-- {
-			if dots&(1<<column) != 0 {
-				line.WriteString("██")
-			} else {
-				line.WriteString("  ")
-			}
-		}
 		lines[row] = lipgloss.NewStyle().Bold(true).
 			Foreground(lipgloss.Color(palette[(m.color+row/2)%len(palette)])).
-			Render(line.String())
+			Render(dotKanaLine(dots, 2))
 	}
 	return strings.Join(lines, "\n"), true
 }

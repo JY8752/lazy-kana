@@ -1,11 +1,27 @@
 package main
 
+import "strings"
+
 // Each glyph is an 18×14 bitmap. Rendering doubles every horizontal dot to
 // compensate for the tall shape of terminal cells. The data is embedded so
 // the application does not depend on an installed Japanese font at runtime.
 // Katakana bitmaps are rasterized from Noto Sans CJK JP under the SIL Open
 // Font License 1.1; see third_party/NotoSansCJK-OFL.txt.
 const dotKanaWidth = 18
+
+func dotKanaLine(dots uint32, cellWidth int) string {
+	filled := strings.Repeat("█", cellWidth)
+	empty := strings.Repeat(" ", cellWidth)
+	var line strings.Builder
+	for column := dotKanaWidth - 1; column >= 0; column-- {
+		if dots&(1<<column) != 0 {
+			line.WriteString(filled)
+		} else {
+			line.WriteString(empty)
+		}
+	}
+	return line.String()
+}
 
 var dotKanaPatterns = map[rune][14]uint32{
 	'あ': {0x00c00, 0x00800, 0x1fffc, 0x01800, 0x01820, 0x01ff0, 0x0387c, 0x0d8c6, 0x19983, 0x30b03, 0x30e03, 0x31c0e, 0x1f07c, 0x001e0},
