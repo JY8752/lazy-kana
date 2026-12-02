@@ -31,6 +31,12 @@ func (m model) panelWidth() int { return max(1, min(60, m.width-4)) }
 func (m model) laneWidth() int  { return max(1, m.panelWidth()-4) }
 
 func (m model) View() tea.View {
+	if m.screen == ScreenIce && m.iceFits() {
+		v := tea.NewView(m.iceView())
+		v.AltScreen = true
+		v.MouseMode = tea.MouseModeCellMotion
+		return v
+	}
 	if m.screen == ScreenKanaButtons && m.kanaButtonsFit() {
 		v := tea.NewView(m.kanaButtonsView())
 		v.AltScreen = true
@@ -122,7 +128,10 @@ func (m model) menuView() string {
 	if m.katakanaMode {
 		kanaMode = "カタカナ"
 	}
-	lines = append(lines, "", "↑ ↓ 選択   Enter 決定", "k: かな="+kanaMode+"   d: もじ="+mode, "q: おわり")
+	if m.height >= 21 || m.dotSizeNotice() == "" {
+		lines = append(lines, "")
+	}
+	lines = append(lines, "↑ ↓ 選択   Enter 決定", "k: かな="+kanaMode+"   d: もじ="+mode, "q: おわり")
 	padding := 1
 	if m.dotSizeNotice() != "" || m.height < 21 {
 		padding = 0
