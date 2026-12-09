@@ -144,7 +144,7 @@ func (m model) iceView() string {
 	center := func(y int, line string) {
 		lines[l.top+y] = lipgloss.PlaceHorizontal(m.width, lipgloss.Center, line)
 	}
-	center(0, frost.Bold(true).Render("❄  "+m.currentMenuItems()[int(ScreenIce)-1]+"  ❄"))
+	center(0, frost.Bold(true).Render(m.currentMenuItems()[int(ScreenIce)-1]))
 	center(1, fmt.Sprintf("%d / %d", s.landed, len(m.kana())))
 	done := s.landed == len(m.kana())
 	if done {

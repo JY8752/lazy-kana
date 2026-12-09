@@ -25,13 +25,14 @@ const (
 	ScreenFishing
 	ScreenKanaButtons
 	ScreenIce
+	ScreenStickers
 )
 
 const maxNameLength = 32
 
-var hiraganaMenuItems = []string{"あいうえお", "おなまえ", "むし食い", "まちがい探し", "ひらがな列車 🚂", "ひらがなを なぞる 🖍", "ひらがなつり 🎣", "ひらがなボタン", "こおりの あいうえお"}
+var hiraganaMenuItems = []string{"あいうえお 📖", "おなまえ 🏷️", "むし食い 🐛", "まちがい探し 🔍", "ひらがな列車 🚂", "ひらがなを なぞる 🖍", "ひらがなつり 🎣", "ひらがなボタン 🔘", "こおりの あいうえお 🧊", "ひらがなシールちょう 🟣"}
 
-var katakanaMenuItems = []string{"アイウエオ", "おなまえ", "むし食い", "まちがい探し", "カタカナ列車 🚂", "カタカナを なぞる 🖍", "カタカナつり 🎣", "カタカナボタン", "こおりの アイウエオ"}
+var katakanaMenuItems = []string{"アイウエオ 📖", "おなまえ 🏷️", "むし食い 🐛", "まちがい探し 🔍", "カタカナ列車 🚂", "カタカナを なぞる 🖍", "カタカナつり 🎣", "カタカナボタン 🔘", "こおりの アイウエオ 🧊", "カタカナシールちょう 🟣"}
 
 type tickMsg time.Time
 
@@ -62,6 +63,7 @@ type model struct {
 	fishing       fishingState
 	kanaButtons   kanaButtonsState
 	ice           iceState
+	stickerAlbums struct{ hiragana, katakana int }
 }
 
 func initialModel() model {
@@ -103,6 +105,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.appendName(msg.Content)
 		}
 	case tea.MouseClickMsg:
+		if m.screen == ScreenStickers && msg.Button == tea.MouseLeft {
+			m.stickerClick(msg.X, msg.Y)
+		}
 		if m.screen == ScreenIce && msg.Button == tea.MouseLeft {
 			m.iceClick(msg.X, msg.Y)
 		}
@@ -145,10 +150,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.dotMode = !m.dotMode
 			case "k":
 				m.katakanaMode = !m.katakanaMode
+			case "0":
+				m.selected = int(ScreenStickers) - 1
+				m.openScreen(ScreenStickers)
 			case "1", "2", "3", "4", "5", "6", "7", "8", "9":
 				m.selected = int(key[0] - '1')
 				m.openScreen(Screen(m.selected + 1))
 			}
+			return m, nil
+		}
+		if m.screen == ScreenStickers {
+			m.stickerKey(key)
 			return m, nil
 		}
 		if m.screen == ScreenIce {
